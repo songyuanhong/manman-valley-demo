@@ -1529,6 +1529,7 @@ function renderCreek() {
   const bi = BEDS.findIndex((b, i) => !P.done[i]), bed = bi >= 0 ? BEDS[bi] : null;
   if (bed && P.pos >= bed[0] - 0.65) { if (P.can <= 0.05) cue('水壶空了，等一等水珠', '溪里的水珠会自己跳进壶里', 2); else cue(bed[1] < 0 ? '身体往左倾，给左边的花浇水' : '身体往右倾，给右边的花浇水', '倾着别动，浇满就开花', 2); }
   else if (S.pt > 1.5 && S.pt < 12 && !S.watered) cue('原地走路，沿着小溪往前走', '前面的花蔫了');
+  else if (S.watered && S.idle > 2.5) cue('原地走路，去下一个花坛', gesture.camera ? '' : '键盘：一秒按两下 R');   // v176：浇完一个花坛后，提示往下一个走（以前没提示，玩家会站着等）
 }
 // ---- 湖里的失物往上漂：从水面深处慢慢浮上来、变大，朝镜头漂过来 ----
 /* v175.1：倒流湖页面没有引入 scenekit 的 glow()，v174 加的光晕会报错卡住，这里用本关自己的一份 */

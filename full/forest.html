@@ -1214,12 +1214,12 @@ function update(dt) {
   if (P === 'branch') {
     deerAhead(FOG_X + 100);
     const B = S.crawl ? S.crawlB : BRANCH.find(x => K.x < x + 170), sq = squatting();
-    if (!B) { S.crawl = false; walk(ROCK_X, 1); if (K.x >= ROCK_X - 1) { setPhase('rock'); S.rk = { side: 0, at: S.t, good: 0, fast: 0, cry: 1 }; K.v = 0; say('deer', '小家伙醒了……帮我晃晃吊床，像摇篮那样。', 3.8); } return; }
+    if (!B) { S.crawl = false; S.brAt = false; S.brPast = true; walk(ROCK_X, 1);   /* v176：两根低枝都钻过了，提示改成往前走（以前还一直说「蹲下去」，按提示做会卡住） */ if (K.x >= ROCK_X - 1) { setPhase('rock'); S.rk = { side: 0, at: S.t, good: 0, fast: 0, cry: 1 }; K.v = 0; say('deer', '小家伙醒了……帮我晃晃吊床，像摇篮那样。', 3.8); } return; }
     const a = B - 190, inside = K.x > B - 150 && K.x < B + 150;
     if (S.crawl) { if (true) { S.idle = 0; K.x += 150 * dt; K.dist += 150 * dt; K.v = 0; if (K.x > B + 172) { S.crawl = false; tone(PENTA[3], 0.2, 0.05); learn('squat'); if (!gesture.camera) input.duck = false; S.idle = 0; } }
       else if (inside) { S.crawl = false; S.bumps++; S.woke++; S.bumpT = 1.4; S.bumpB = B; S.groundLeaves = Math.min(5, S.groundLeaves + 1); K.x = a; sfx('flap', 0.5); tone(1200, 0.06, 0.04, 'square'); setTimeout(() => tone(1400, 0.06, 0.04, 'square'), 120); feltFx('seed', B - S.camX, G4 - 300, { n: 6, dir: Math.PI / 2, spd: 0.6 }); if (S.bumps === 1) say('kid', '嘘——碰着树枝了。', 2.6); }
       else S.crawl = false; return; }
-    walk(a, 1);
+    walk(a, 1); S.brAt = K.x >= a - 2;   // v176：小满是不是正站在一根低枝前（两根枝之间要先走过去）
     if (K.x >= a - 2) { K.v = 0; if (!S.br0) { S.br0 = 1; say('deer', '低枝上睡着一窝小鸟。猫着腰过。', 3); guideCard('squat'); } if (sq || (!gesture.camera && S.idle > 5)) { S.crawl = true; S.crawlB = B; if (!sq) input.duck = true; } }
     return;
   }
@@ -1499,7 +1499,8 @@ function cues() {
   if ((P === 'roots1' || P === 'roots2') && K.v < 20 && S.idle > 3) { const t = S.trees.find(t => !(t.turns >= t.need || t.helped) && K.x > t.x - 430); return cue(t ? '等树翻身，定住' : '原地走路，往前走', t ? '噗噗缩起来，就是要翻身了' : ''); }
   if (P === 'beetle' && K.x >= BEETLE_X - 2 && S.beetles && S.beetles[S.bi]) return cue(S.legUp ? '撑住，别放下' : '抬起一只脚，站稳', '让甲虫从脚底下爬过去 · 键盘：按住 O');
   if (P === 'flyc' && S.fly && S.fly.st === 'hover') return cue('慢慢举起一只手', '一点一点往上，萤火就落上来 · 键盘：按住 E');
-  if (P === 'branch' && !S.crawl && K.v < 10 && S.br0) return cue('蹲下去，钻过低枝', '一直蹲着，钻过去再起来 · 键盘：按住 ↓');
+  if (P === 'branch' && !S.crawl && K.v < 10 && S.br0 && S.brAt) return cue('蹲下去，钻过低枝', '一直蹲着，钻过去再起来 · 键盘：按住 ↓');
+  if (P === 'branch' && !S.crawl && K.v < 10 && S.br0 && !S.brAt && S.idle > 2) return cue(S.brPast ? '原地走路，往前走' : '往前走，前面还有一根低枝', '键盘：一秒按两下 R');
   if (P === 'branch' && S.crawl) return cue('蹲着别起来', '');
   if (P === 'rock' && S.pt > 1.5 && !(S.rk && S.rk.end)) return cue('身体左右慢慢晃，像摇摇篮', `${(S.rk && S.rk.good) || 0} / ${ROCKS} · 晃得越慢越好 · 键盘：← →`);
   if (P === 'fog' && S.lamp < 0.5) return cue('举起一只手提灯', '灯举高，雾里的路才亮');
@@ -1562,7 +1563,7 @@ function stuckAct() {
   if (P === 'tiptoe' || P === 'roots1' || P === 'roots2') return ['step', S.idle];
   if (P === 'beetle') return K.x >= BEETLE_X - 2 ? ['oneleg', S.idle] : ['step', S.idle];
   if (P === 'flyc') return S.fly && S.fly.st === 'hover' ? ['slowhand', S.idle] : null;
-  if (P === 'branch') return S.crawl ? null : K.v < 10 && S.br0 ? ['squat', S.idle] : ['step', S.idle];
+  if (P === 'branch') return S.crawl ? null : K.v < 10 && S.br0 && S.brAt ? ['squat', S.idle] : ['step', S.idle];
   if (P === 'rock') return S.pt > 1.5 ? ['lean', S.idle] : null;
   if (P === 'fog') return S.lamp < 0.5 ? ['reach', S.idle] : ['step', S.idle];
   if (P === 'moth') return S.moth && S.moth.st === 'hide' ? ['hands', S.idle] : null;
