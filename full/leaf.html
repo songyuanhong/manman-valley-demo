@@ -1269,10 +1269,12 @@ function update(dt) {
   // ---- 10 放手：双臂举高托着种子 → 叶婆婆说「放它走吧」→ 玩家自己慢慢放下（不倒计时、不催）----
   if (P === 'release') {
     const R = S.rel, a = armsLevel(); if (R.fly) { R.fly.t += dt; if (R.fly.t > 13) setPhase('bye'); return; }   /* v170：满天蒲公英、身体带风向的时间多给几秒 */
-    if (!R.asked) { if (S.pt > 0.5 && !S.r0) { S.r0 = 1; say('granny', '把它举高一点，让风看见它。', 2.6); } if (S.pt > 2.4 && !S.r0b) { S.r0b = 1; VOX.pupu('bye'); } if (a > 0.75) R.up += dt; else R.up = Math.max(0, R.up - dt); if (R.up > 1.2 || (!gesture.camera && S.pt > 6 && !input.armsKey)) { R.asked = true; say('granny', '好……现在，慢慢松手。风会接住它。', 3.2); } S.seedY = 1 + STAGES * 0.9 + (a > 0.6 ? 0.3 : 0); return; }
+    if (!R.asked) { if (S.pt > 0.5 && !S.r0) { S.r0 = 1; say('granny', '把它举高一点，让风看见它。', 2.6); } if (S.pt > 2.4 && !S.r0b) { S.r0b = 1; VOX.pupu('bye'); } if (a > 0.75) R.up += dt; else R.up = Math.max(0, R.up - dt); if (input.armsKey) R.kbTap = true; if (R.up > 1.2 || (!gesture.camera && R.kbTap && S.pt > 6)) { R.asked = true; R.kbHeld = !!input.armsKey; say('granny', '好……现在，慢慢松手。风会接住它。', 3.2); } S.seedY = 1 + STAGES * 0.9 + (a > 0.6 ? 0.3 : 0); return; }
     if (a > 0.7) R.lowerFrom = S.t; R.t += dt;
     const gone = a < 0.25 && S.t - R.lowerFrom > 0.15 && R.t > 1.5;
-    if (gone || (!gesture.camera && !input.armsKey && R.t > 4)) { const dur = S.t - R.lowerFrom; S.slow = dur > 1.2 || !gesture.camera; R.fly = { t: 0, slow: S.slow }; say('kid', '再见，噗噗！我会去原野看你的！', 3); learn('release'); MMLOG.add('release', dur.toFixed(2)); chord([0, 2, 4, 5]); }
+    if (!gesture.camera && input.armsKey) R.kbHeld = true;   /* v176.1：键盘也由玩家决定——按住 ↑ 托着，松开才放；没输入就一直等 */
+    const kbGo = !gesture.camera && R.kbHeld && !input.armsKey && R.t > 1.5;
+    if ((gesture.camera && gone) || kbGo) { const dur = S.t - R.lowerFrom; S.relKb = !gesture.camera; S.slow = gesture.camera ? dur > 1.2 : true; R.fly = { t: 0, slow: S.slow }; say('kid', '再见，噗噗！我会去原野看你的！', 3); learn('release'); MMLOG.add('release', dur.toFixed(2)); chord([0, 2, 4, 5]); }
     return;
   }
   // ---- 11 挥手 ----
@@ -1427,15 +1429,15 @@ function cues() {
   if (P === 'harbor' && S.pt > 3) return cue('原地快快地走，给小船送风', '风满了，船就出港');
   if (P === 'dry') return cue('双臂向两边平举，托着种子晒一晒', '端平，站稳 · 键盘：按住 F');
   if (P === 'wind' && S.wd && WINDS[S.wd.i]) return cue(WINDS[S.wd.i] === 'L' ? '风从左边来——身体往左歪，把风引过来' : '风从右边来——身体往右歪，把风引过来', '键盘：← →');
-  if (P === 'rise' && S.pt > 3.4) return cue('平举托住，一层一层往上送', `${S.rise.lv} / ${STAGES} · 手放早会掉一层`);
+  if (P === 'rise' && S.pt > 3.4) return cue('平举托住，一层一层往上送', `${S.rise.lv} / ${STAGES} · 手放下，这一层会慢慢退回去`);
   if (P === 'touch' && S.pt > 8.6 && !S.tcEnd) return cue('蹲下来，和噗噗碰碰头', '键盘：↓');
   if (P === 'release' && S.rel && S.rel.fly && S.rel.fly.t > 2.5) return cue('身体往左 / 往右歪，风就跟着你吹', '慢慢歪，绒毛会转向 · 键盘：← →');
-  if (P === 'release' && S.rel && !S.rel.fly) return cue(S.rel.asked ? '慢慢放下手臂' : '双臂举高，托着它', S.rel.asked ? '不着急' : '键盘：按住 ↑');
+  if (P === 'release' && S.rel && !S.rel.fly) return cue(S.rel.asked ? '慢慢放下手臂' : '双臂举高，托着它', S.rel.asked ? (gesture.camera ? '不着急' : S.rel.kbHeld ? '不着急 · 键盘：松开 ↑' : '不着急 · 键盘：按一下 ↑，送它出发') : '键盘：按住 ↑');
   if (P === 'bye' && S.pt > 4 && !S.waveT) return cue('挥挥手，送它走', '键盘：W');
 }
 function renderEnd() {   // 统一结算页（总纲 §8）
   const rows = [['接住的露珠', `${S.dews}`], ['送出港的叶船', `${S.sailed} / ${HARBOR}`], ['晒干的种子', S.dry >= 1 ? '蓬松了' : '—'], ['引来的风', S.wd ? `${S.wd.ok} / ${WINDS.length}` : '—'], ['种子升到', `${S.rise ? S.rise.lv : 0} / ${STAGES} 层`],
-                ['叫醒的露珠蛙', `${S.fg ? S.fg.n : 0} / ${FROGS}`], ['撞到的石头', `${S.bumps}`], ['放手', S.slow ? '慢慢放下' : '一下子放开'], ['挥手送别', S.waved ? '挥了' : '—']];
+                ['叫醒的露珠蛙', `${S.fg ? S.fg.n : 0} / ${FROGS}`], ['撞到的石头', `${S.bumps}`], ['放手', S.relKb ? '松开了 ↑' : S.slow ? '慢慢放下' : '一下子放开'], ['挥手送别', S.waved ? '挥了' : '—']];
   drawEndCard('巨叶原野', rows, '叶婆婆的回信（第一季最后一枚章）', S.armsT, S.pt);
 }
 function ambScene() { if (['wait', 'end', 'next'].includes(S.phase)) return {}; return { amb_wind: S.phase === 'harbor' ? 0.4 * (S.hb ? S.hb.wind : 0) + 0.1 : 0.14, amb_birds: 0.08 }; }

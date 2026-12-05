@@ -29,17 +29,25 @@ export class CameraLite {
   setAmplitude(a) { this.amplitude = a; this.core = new MotionCore(this._config()); this._status('calibrating', '幅度已更换，请站好重新校准'); }
   setLowImpact(v) { this.lowImpact = v; this.core.configure({ lowImpact: v }); }
   recalibrate() { this.core.reset(); this._status('calibrating', '请全身入镜，自然站稳约 1.5 秒'); }
-  _status(status, message) { this.onStatus({ status, message, ...this.core.snapshot(), status2: status }); }
+  _status(status, message) { this.onStatus({ ...this.core.snapshot(), status, message, status2: status }); }   // v176.1：显式状态优先（以前会被识别快照里的「校准中」盖掉）
 
   async start(video) {
-    if (this.active) return;
+    if (this.active) return true;
+    // v176.1：每次开启有一个编号；中途点了「关闭 / 改用键盘」，stop() 会换号，晚到的摄像头画面和模型一律作废，不会自己再开起来
+    const gen = this._gen = (this._gen || 0) + 1, dead = () => gen !== this._gen;
     this.video = video;
     this._status('loading', '正在请求摄像头权限……');
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-    video.srcObject = this.stream; video.muted = true; video.playsInline = true; await video.play();
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    if (dead()) { stream.getTracks().forEach(tr => tr.stop()); return false; }
+    this.stream = stream;
+    video.srcObject = stream; video.muted = true; video.playsInline = true;
+    try { await video.play(); } catch (e) { if (!dead()) throw e; }
+    if (dead()) { stream.getTracks().forEach(tr => tr.stop()); return false; }
     this._status('loading', '正在载入姿态识别模型（第一次需要联网，约几秒）……');
-    try { await this._load(); } catch (e) { this.stop(); throw e; }
+    try { await this._load(); } catch (e) { if (dead()) return false; this.stop(); throw e; }
+    if (dead()) { stream.getTracks().forEach(tr => tr.stop()); return false; }
     this.active = true; this.recalibrate(); this._loop();
+    return true;
   }
   async _load() {
     if (!this.landmarker) {
@@ -95,7 +103,7 @@ export class CameraLite {
     return best.p;
   }
   stop() {
-    this.active = false;
+    this._gen = (this._gen || 0) + 1; this.active = false;
     if (this.stream) this.stream.getTracks().forEach(tr => tr.stop());
     this.stream = null; if (this.video) this.video.srcObject = null;
     this._status('stopped', '摄像头已关闭');

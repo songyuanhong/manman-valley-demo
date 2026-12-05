@@ -1276,7 +1276,8 @@ function ropeUpdate(dt, jump) {
 function squatUpdate(dt) {
   const X = S.ses, thr = TIER.gentle ? 0.45 : 0.6, d = gesture.camera ? (gesture.squatDepth || 0) : (input.duck ? 1 : 0); X.depth = d;
   const seen = !gesture.camera || !!gesture.lm;   // v176：摄像头开着却看不见人（走出画面、识别丢失）时，深度会掉成 0——这时不判定、不计数
-  if (!seen) { X.upT = 0; return; }
+  if (!seen) { X.upT = 0; X.dn = false; X.goingDown = 0; X.needStand = 0.4; return; }   // v176.1：看不见人时作废这次没完成的蹲起
+  if (X.needStand) { if (d < 0.15) X.needStand -= dt; else X.needStand = 0.4; if (X.needStand > 0) return; X.needStand = 0; }   // 回到镜头前先站稳，再算下一个
   if (X.rest > 0) { X.rest -= dt; if (ev2ok() || armsLevel() > 0.6 && X.rest < 18) X.rest = Math.min(X.rest, 0); if (X.rest <= 0) { X.rest = 0; say2('pupu', '下一组！', 1.6); } return; }
   if (d >= 0.15) X.upT = 0;
   if (!X.dn) { if (d > 0.15 && !X.goingDown) { X.goingDown = 1; X.downAt = S.t; X.peak = 0; } if (X.goingDown) X.peak = Math.max(X.peak, d); if (d >= thr) { X.dn = true; S.idle = 0; } else if (X.goingDown && d < 0.08) { X.goingDown = 0; if (X.peak > 0.25 && !X.halfSaid) { X.halfSaid = 1; say2('pupu', '再蹲低一点点，到线下面才算～', 2.4); } } }

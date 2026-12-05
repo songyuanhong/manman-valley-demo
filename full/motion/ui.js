@@ -18,7 +18,7 @@ const ACTIONS = [
 ];
 const counts = Object.fromEntries(ACTIONS.map(a => [a[0], 0]));
 const stepTimes = [];
-let cam = null, pausedByCamera = false, motionDrive = false, forceFull = false;
+let cam = null, wantCam = false, pausedByCamera = false, motionDrive = false, forceFull = false;
 
 function buildPanel() {
   const rows = ACTIONS.map(([k, name, how]) => `<tr><td><b>${name}</b><div class="how">${how}</div></td><td class="cnt" id="c_${k}">0</td></tr>`).join('');
@@ -41,7 +41,7 @@ function buildPanel() {
   syncTier(); addEventListener('tierchange', syncTier);
   $('mrec').onclick = recStart;
   $('mstart').onclick = startCam; $('mcal').onclick = () => cam && cam.recalibrate();
-  $('mstop').onclick = () => { document.body.classList.remove('staging', 'lostcard'); if (cam) cam.stop(); motionDrive = false; releaseMotion(); setBtns(false); };
+  $('mstop').onclick = () => { wantCam = false; document.body.classList.remove('staging', 'lostcard'); if (cam) cam.stop(); motionDrive = false; releaseMotion(); setBtns(false); };
   $('mkbd').onclick = () => { $('mstop').onclick(); document.body.classList.add('nopanel'); try { const w = document.getElementById('game').contentWindow; w && w.focus(); } catch (e) {} };   // v176：校准页直接改用键盘
   $('mamp').onchange = e => cam && cam.setAmplitude(e.target.value);
   $('mlow').onchange = e => cam && cam.setLowImpact(e.target.checked);
@@ -67,8 +67,10 @@ async function startCam() {
   forceFull = false; everTracked = false; document.body.classList.add('staging'); drawFelt($('mfelt'), null, true);
   cam = new CameraLite({ amplitude: $('mamp').value, lowImpact: $('mlow').checked, onEvents, onStatus, onFrame });
   setBtns(true);
-  try { await cam.start($('mvideo')); }
+  const me = cam; wantCam = true;
+  try { const ok = await cam.start($('mvideo')); if (!ok) return; if (me !== cam || !wantCam) { me.stop(); return; } }   // v176.1：启动途中改用键盘，就不再开
   catch (e) {
+    if (me !== cam || !wantCam) return;
     setBtns(false); document.body.classList.remove('staging');
     const m = e && e.name === 'NotAllowedError' ? '没有拿到摄像头权限。可以在地址栏左侧的摄像头图标里允许，或继续用键盘玩。'
       : '摄像头或模型没能启动：' + (e && e.message || e) + '（第一次需要联网下载模型）。键盘照常可玩。';
@@ -263,7 +265,7 @@ setInterval(async () => {
   if (idle > 1500) { try { const v = $('mvideo'); if (v && v.paused) await v.play(); } catch (e) {} }
   if (idle > 4000) {
     restarting = true;
-    try { cam.stop(); await cam.start($('mvideo')); lastFrameAt = performance.now(); } catch (e) { onStatus({ status: 'error', message: '摄像头重连失败，请刷新页面' }); }
+    const me = cam; try { cam.stop(); if (wantCam && me === cam) { const ok = await cam.start($('mvideo')); if (!ok || !wantCam || me !== cam) me.stop(); } lastFrameAt = performance.now(); } catch (e) { if (wantCam) onStatus({ status: 'error', message: '摄像头重连失败，请刷新页面' }); }
     restarting = false;
   }
 }, 300);
