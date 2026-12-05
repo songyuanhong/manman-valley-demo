@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>慢慢谷物语 · 完整版</title>
+<link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; height: 100%; background: #f4ead8; overflow: hidden; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
   #game { position: fixed; top: 0; left: 0; bottom: 0; right: 340px; width: calc(100% - 340px); height: 100%; border: 0; display: block; }
@@ -19,6 +20,7 @@
   /* 开始前的站位：全屏毛毡小人 */
   #mstage { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(247,239,223,.96); align-items: center; justify-content: center; gap: 5vw; color: #5a4535; font-family: "PingFang SC","Microsoft YaHei",sans-serif; }
   body.staging #mstage { display: flex; }
+  #mkbd { display: block; margin-top: 2vw; font: 700 1.3vw "PingFang SC","Microsoft YaHei",sans-serif; padding: .8vw 1.8vw; border-radius: 1vw; border: 3px solid #e2cfae; background: #fffaf0; color: #7a5c40; cursor: pointer; }   /* v176 */
   #mstage canvas { height: 78vh; aspect-ratio: 4/3; background: #fbf3e2; border-radius: 36px; border: 4px solid #e2cfae; outline: 3px dashed rgba(176,138,96,.5); outline-offset: -14px; }
   #mstage .side { width: 30vw; }
   #mstage h2 { font-size: 3.4vw; margin: 0 0 1.2vw; font-weight: 800; }
@@ -67,7 +69,7 @@
 <iframe id="game" src="title.html" allow="autoplay"></iframe>
 <script>{ const q = new URLSearchParams(location.search).get('page'); if (q && /^[a-z0-9_]+$/.test(q)) document.getElementById('game').src = q + '.html'; }</script>
 <div id="mpanel"></div>
-<div id="mstage"><canvas id="mfelt" width="640" height="480"></canvas><div class="side"><h2 id="mstageT">找个位置站好</h2><p id="mstageS">离屏幕两三步远，让全身都进到画面里。</p><div class="bar"><div id="mstageB"></div></div><small>画面只在这台电脑上处理，不录制、不上传。按 D 打开调试面板。</small></div></div>
+<div id="mstage"><canvas id="mfelt" width="640" height="480"></canvas><div class="side"><h2 id="mstageT">找个位置站好</h2><p id="mstageS">离屏幕两三步远，让全身都进到画面里。</p><div class="bar"><div id="mstageB"></div></div><small>画面只在这台电脑上处理，不录制、不上传。</small><button id="mkbd">不用摄像头，改用键盘玩</button></div></div>
 <div id="mrecnote"></div>
 <div id="mlost"><canvas id="mfelt2" width="320" height="240"></canvas><span id="mlostT">小满找不到你啦，往中间站一点</span></div>
 <button id="mopen">📷 体感</button>

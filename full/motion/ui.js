@@ -41,9 +41,19 @@ function buildPanel() {
   syncTier(); addEventListener('tierchange', syncTier);
   $('mrec').onclick = recStart;
   $('mstart').onclick = startCam; $('mcal').onclick = () => cam && cam.recalibrate();
-  $('mstop').onclick = () => { document.body.classList.remove('staging', 'lostcard'); if (cam) cam.stop(); motionDrive = false; if (G()) { G().input.slow = false; G().gesture.armsUp = G().gesture.cross = false; } setBtns(false); };
+  $('mstop').onclick = () => { document.body.classList.remove('staging', 'lostcard'); if (cam) cam.stop(); motionDrive = false; releaseMotion(); setBtns(false); };
+  $('mkbd').onclick = () => { $('mstop').onclick(); document.body.classList.add('nopanel'); try { const w = document.getElementById('game').contentWindow; w && w.focus(); } catch (e) {} };   // v176：校准页直接改用键盘
   $('mamp').onchange = e => cam && cam.setAmplitude(e.target.value);
   $('mlow').onchange = e => cam && cam.setLowImpact(e.target.checked);
+}
+/* v176：关掉摄像头后，把体感写进游戏的所有状态清空：不再算「摄像头开着」、不留最后一个姿势、解除因「看不到你」触发的暂停，键盘马上能用 */
+function releaseMotion() {
+  onStatus({ status: 'stopped', message: '摄像头已关闭，现在用键盘玩。想用身体玩，再点「开启摄像头」。' });
+  stepTimes.length = 0; const g = G(); if (!g) return;
+  if (g.gesture) Object.assign(g.gesture, { camera: false, lm: null, ready: false, running: false, stepRate: 0, armsUp: false, cross: false, armLevel: 0, squatDepth: 0, lean: 0, spread: 0, swingMs: 0, liftL: false, liftR: false });
+  if (g.input) { g.input.duck = false; g.input.slow = false; }
+  if (pausedByCamera && g.S) { g.S.paused = false; } pausedByCamera = false;
+  try { const w = document.getElementById('game').contentWindow; if (w && w.PAUSE) { w.PAUSE.on = false; w.PAUSE.lost = 0; w.PAUSE.back = 0; } } catch (e) {}
 }
 function syncTier() {
   const t = tierCfg(); $('mamp').value = t.amplitude; $('mlow').checked = t.lowImpact;

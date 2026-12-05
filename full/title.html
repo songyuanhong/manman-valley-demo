@@ -217,7 +217,8 @@ function frame(tt) {
 }
 function go() { try { if (AU) AU.pause(); } catch (e) {}
   try { if (window.VALLEY) { const D = VALLEY.data, fresh = !Object.values(D.done || {}).some(v => v > 0);   // v150：新玩家开场完直接进第一关，不先看地图、教学、热身
-    if (fresh) { VALLEY.setTutorialDone(true); VALLEY.mark('warmDay', VALLEY.today); VALLEY.visit('level1'); VALLEY.go('level1'); return; } VALLEY.go('valley'); return; } } catch (e) {} location.href = 'valley.html'; }
+    /* v176：新玩家片头后也先到地图（默认选中第一关，小游戏、运动挑战都看得到）；教学、热身只按实际做过的记录 */
+    VALLEY.go('valley'); return; } } catch (e) {} location.href = 'valley.html'; }
 function loop(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (loaded >= KEYS.length || t > T0 + 2) { if (!window.__freeze) t += dt; for (const c of CUES) if (!c.done && t >= c.time) { c.done = true; c.fn(); }
     shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt); for (const f of FX) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; f.t -= dt; } for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t <= 0) FX.splice(i, 1);

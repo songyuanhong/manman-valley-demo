@@ -337,7 +337,7 @@ const STEPS = [
 ];
 let S;
 function reset() {
-  S = { mode: V.data.tutorialDone ? 'hub' : 'intro', introT: 0, paused: false, t: 0, sel: 0, kx: 640, armHold: 0, step: 0, count: 0, stepT: 0, okT: 0, doneT: 0, msg: '', msgT: 0, keyArms: false };
+  S = { mode: 'hub', introT: 0, paused: false, t: 0, sel: 0, kx: 640, armHold: 0, step: 0, count: 0, stepT: 0, okT: 0, doneT: 0, msg: '', msgT: 0, keyArms: false };
 }
 function flash(m, t) { S.msg = m; S.msgT = t || 2.4; }
 function choose() {
@@ -345,7 +345,8 @@ function choose() {
   if (it.id === 'tier') { const order = ['gentle', 'standard', 'lively'], i = order.indexOf(V.tier); V.setTier(order[(i + 1) % 3]); snd('jump'); flash(`强度：${V.TIERS[V.tier].name}。${V.TIERS[V.tier].note}`, 3.2); return; }
   if (it.id === 'book') { JOURNAL.open(); return; }
   if (it.id === 'learn') { try { localStorage.removeItem('mm_cards'); } catch (e) {} snd('bread'); S.leaving = 'learn'; S.leaveT = 0; return; }   // v106：换成新的动作教学页（learn.html），教现在用到的动作
-  if (it.id !== 'challenge' && (it.id === 'moon' ? WARM.need('cool') : WARM.need('warm'))) { WARM.start(it.id === 'moon' ? 'cool' : 'warm', it.id); return; }
+  const first = it.id === 'level1' && !Object.values(V.data.done || {}).some(v => v > 0);   // v176：新玩家第一次去第一关不拦热身（也不记成做过）
+  if (it.id !== 'challenge' && !first && (it.id === 'moon' ? WARM.need('cool') : WARM.need('warm'))) { WARM.start(it.id === 'moon' ? 'cool' : 'warm', it.id); return; }
   snd('bread'); V.visit(it.id); S.leaving = it.id; S.leaveT = 0;
 }
 function move(d) { if (S.mode !== 'hub') return; S.sel = (S.sel + d + ITEMS.length) % ITEMS.length; tone(PENTA[S.sel * 2], 0.25, 0.05); }
@@ -561,7 +562,8 @@ function tutorial() {
 }
 let last = 0;
 function loop(ts) { const dt = Math.min(0.033, (ts - last) / 1000 || 0); last = ts; if (!window.__freeze) update(dt); render(); requestAnimationFrame(loop); }
-function boot() { reset(); if (S.mode === 'hub') { { const nx = ['level1', 'lake', 'cloud', 'forest', 'song', 'leaf', 'epilogue'].find(id => !V.data.done[id]) || 'moon'; S.sel = Math.max(0, ITEMS.findIndex(i => i.id === nx)); } DAY.feelStart(); /* v150：默认选中故事里还没去过的下一站 */ } document.getElementById('loading').style.display = 'none'; requestAnimationFrame(loop); }
+function boot() { reset(); if (S.mode === 'hub') { { const nx = ['level1', 'lake', 'cloud', 'forest', 'song', 'leaf', 'epilogue'].find(id => !V.data.done[id]) || 'moon'; S.sel = Math.max(0, ITEMS.findIndex(i => i.id === nx)); } DAY.feelStart(); /* v150：默认选中故事里还没去过的下一站 */
+    if (!Object.values(V.data.done || {}).some(v => v > 0)) flash('第一次来？先去「送面包的早晨」吧，也可以先学动作、玩小游戏', 6); /* v176 */ } document.getElementById('loading').style.display = 'none'; requestAnimationFrame(loop); }
 window.GAME = { input, gesture, onMotion, get S() { return S; } };
 window.__dbg = { get S() { return S; }, update, render, onMotion, choose, move, gesture };
 // ================= 热身 / 放松拉伸 =================
