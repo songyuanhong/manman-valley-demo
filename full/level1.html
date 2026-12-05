@@ -680,7 +680,7 @@ function spring(o, target, dt, k, c) { k = k || 220; c = c || 11; o.v = (o.v || 
 // ---------- 动作卡（v104 新手引导）：一个动作第一次出现时，画面停下来，示范 + 实时进度 + 键盘替代，做对一次才继续 ----------
 // 学过的动作记在本机（mm_cards），以后不再弹；地图里点「动作教学」会清掉重来。
 const CARDS = {
-  step:   { t: '原地走路', s: '像平时走路那样，一步一步原地走', key: '键盘：连按 R', demo: ['x_wk1', 'x_wk2', 'x_wk3', 'x_wk4', 'x_wk5', 'x_wk6'], fps: 8 },
+  step:   { t: '原地走路', s: '像平时走路那样，一步一步原地走', key: '键盘：连按 R（一秒两下是走，再快是跑）', demo: ['x_wk1', 'x_wk2', 'x_wk3', 'x_wk4', 'x_wk5', 'x_wk6'], fps: 8 },
   reach:  { t: '举起一只手', s: '举过头顶，像去够高处的东西', key: '键盘：E', demo: ['x_stand', 'x_reach'] },
   arms:   { t: '双臂举高', s: '两只手一起举过头顶，停一下', key: '键盘：按住 ↑', demo: ['x_stand', 'xm_hold', 'x_up'] },
   pull:   { t: '两手合拢，再向两边拉开', s: '像把面团抻长一样', key: '键盘：按 ↓ 或 S', demo: ['x_clap', 'x_out'] },
@@ -1092,6 +1092,7 @@ function update(dt) {
   else if (S.phase === 'knead') {
     // 抻面：两手先合在胸前，再向两边拉开 = 抻一下。面越抻越长、越劲道。
     const u = armSpread(); S.spread += (u - S.spread) * (1 - Math.exp(-dt * 10));
+    if (!gesture.camera && (input.duck || input.spreadKey)) S.spread = 1;   // v176：键盘轻点一下就算，不用按住
     if (S.spread > 0.72 && !S.down) {
       S.down = true; S.kneads++; S.idle = 0; S.pt = 0; learn('pull'); S.dough.st = Math.min(2, S.kneads >= PULL ? 2 : Math.floor(S.kneads * 2 / PULL));
       tone(PENTA[S.kneads % 6], 0.3, 0.06); const h = handPos(1); puff(h.bx, h.y, 6, '#fff7e6', 50); puff(h.fx, h.y, 6, '#fff7e6', 50);
@@ -1222,7 +1223,7 @@ function drawFlying() {
 function hud() {
   let cue = null, sub = null;
   let icon = null;
-  if (S.phase === 'knead') { if (needWords('pull', S.idle)) { cue = `两手合在胸前，再向两边拉开，把面抻长（${S.kneads}/${PULL}）`; if (S.idle > 6) sub = '像拉手风琴一样，拉开、合上'; } else icon = 'pull'; }
+  if (S.phase === 'knead') { if (needWords('pull', S.idle)) { cue = `两手合在胸前，再向两边拉开，把面抻长（${S.kneads}/${PULL}）`; if (S.idle > 6) sub = '像拉手风琴一样，拉开、合上 · 键盘：按一下 ↓'; } else icon = 'pull'; }
   if (S.phase === 'take') { if (needWords('reach', S.idle)) { cue = '举起一只手，从架子上拿面包'; if (S.idle > 5) sub = '手再举高一点，越过头顶'; } else icon = 'reach'; }
   if (S.phase === 'walk' && S.kid.x < 700) { if (needWords('step', S.idle)) cue = '像平时走路那样原地走，出发去送面包'; else if (S.kid.v < 20) icon = 'step'; }
   if (icon) actIcon(icon, S.kid.x, GY - 340, S.t);
@@ -1614,18 +1615,18 @@ function townIcon() {
 }
 function townHud() {
   const T = S.T, st = STATIONS[T.si]; let cue = null, sub = null;
-  if (T.cat === 0 && T.kid.x > CAT_X - 1100 && T.kid.x < CAT_X + 260 && T.phase === 'walk') { cue = '嘘——长凳上的猫在睡觉，慢慢走过去'; if (T.kid.run) sub = '太快了，慢一点'; }
+  if (T.cat === 0 && T.kid.x > CAT_X - 1100 && T.kid.x < CAT_X + 260 && T.phase === 'walk') { cue = '嘘——长凳上的猫在睡觉，慢慢走过去'; if (T.kid.run) sub = '太快了，慢一点 · 键盘：R 按慢一点'; }
   else if (T.yarn && (T.yarn.st === 'roll' || T.yarn.st === 'wait') && Math.abs(T.kid.x + 60 - T.yarn.x) < 420) { cue = '羊奶奶的毛线团滚过来了，蹲下捡起来'; sub = '不捡也没关系 · 键盘：↓'; }
   else if (T.sq === 2) { cue = '窗口的松鼠在跟你打招呼，举手挥一挥'; sub = '键盘：E'; }
   else if (T.dog && T.dog.st === 'wait') { cue = '小狗叼来了报纸，举手接过来'; sub = '键盘：E'; }
   else if (T.seed && !T.seed.got && T.seed.x - T.kid.x < 520 && needWords('seed', 0) && !T.drop) cue = '有蒲公英飘过来了，举起一只手接住';
-  else if (T.phase === 'walk' && T.drop && !T.drop.ground && needWords('catch', 0)) cue = '面包颠出来了！举起一只手接住';
-  else if (T.phase === 'walk' && needWords('step', T.idle) && (T.t < 4 || T.idle > 3)) cue = '原地走路，手臂自然摆，小满就往前走';
-  else if (T.phase === 'walk' && T.shake > 1.2 && T.drops === 0) { cue = '篮子晃起来了，慢一点走'; }
+  else if (T.phase === 'walk' && T.drop && !T.drop.ground && needWords('catch', 0)) { cue = '面包颠出来了！举起一只手接住'; sub = '键盘：E'; }
+  else if (T.phase === 'walk' && needWords('step', T.idle) && (T.t < 4 || T.idle > 3)) { cue = '原地走路，手臂自然摆，小满就往前走'; sub = '键盘：一秒按两下 R'; }
+  else if (T.phase === 'walk' && T.shake > 1.2 && T.drops === 0) { cue = '篮子晃起来了，慢一点走'; sub = '键盘：R 按慢一点，一秒两下'; }
   if (T.phase === 'station') {
     if (st.kind === 'window' && !T.opened) cue = '等青蛙先生开窗……';
-    else if (st.act === 'squat' && needWords('squat', T.idle)) { cue = '小刺猬家的面包箱很低，蹲下去放'; if (T.idle > 6) sub = '膝盖弯下去，再站起来'; }
-    else if (st.act === 'reach' && needWords('reach', T.idle)) cue = st.kind === 'window' ? '举起一只手，把面包递进窗户' : '举起一只手，把面包放进面包筐';
+    else if (st.act === 'squat' && needWords('squat', T.idle)) { cue = '小刺猬家的面包箱很低，蹲下去放'; if (T.idle > 6) sub = '膝盖弯下去，再站起来 · 键盘：↓'; }
+    else if (st.act === 'reach' && needWords('reach', T.idle)) { cue = st.kind === 'window' ? '举起一只手，把面包递进窗户' : '举起一只手，把面包放进面包筐'; if (T.idle > 3) sub = '键盘：E'; }
     if (st.kind === 'scarf') { if (T.sc === 1) { cue = '放下手臂，把绳子放到身后'; sub = '键盘：松开 ↑'; } else if (!T.sc && needWords('arms', T.idle)) { cue = '晾衣绳挡在前面——双臂举起来，举过头顶'; sub = T.idle > 5 ? '两只手一起举高 · 键盘：↑' : null; } }
   }
   if (T.phase === 'under') cue = '撑住了，走过去！';
